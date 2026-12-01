@@ -1,0 +1,21 @@
+# High-detail live reconstruction on the MacBook (MPS): full-res cameras, 1280x720 chase view.
+log_path: ~/data/av2/d5fa4d54-74ba-369c-a758-636441ad7f07
+rate_hz: null
+realtime: true
+speed: 1.0
+max_skew_ms: 55.0
+decode_scale: 1       # full 2048x1550 camera frames
+stride: 4             # one Gaussian per 4x4 full-res pixels (512x388 per camera)
+render_w: 1440
+render_h: 810
+hfov_deg: 75.0
+max_radius_px: 7
+fill_holes: 3
+near_m: 2.0
+max_range_m: 80.0
+map_range_m: 100.0
+voxel_m: 0.07
+max_static: 4000000
+max_age_s: 30.0
+geometry_hz: 10
+car_voxel_m: 0.025

@@ -1,0 +1,10 @@
+# Phase 0: live multi-camera replay
+log_path: ~/data/av2/d5fa4d54-74ba-369c-a758-636441ad7f07
+rate_hz: null        # null = native reference-camera rate (20 Hz on AV2)
+realtime: true
+speed: 1.0
+max_skew_ms: 55.0    # AV2 ring cams fire staggered over one 50 ms cycle (max skew 42.5 ms)
+decode_scale: 4      # JPEG-decoder downscale: 1, 2, 4, 8 (4 -> 512x388)
+show_bev: true
+cell_w: 480
+cell_h: 362

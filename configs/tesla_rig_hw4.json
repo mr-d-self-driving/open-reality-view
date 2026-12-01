@@ -1,0 +1,9 @@
+{
+  "_source": "HW4 six-camera rig, footage-fitted bundle adjustment (sub-pixel RMS) reported in github.com/R44VC0RP/dashsplat pipeline/calib/REPORT.md (Apache-2.0 / CC BY 4.0 docs). Measured on a Model 3 HW4; our footage is a Model Y HW4 (same camera modules, mount positions differ by centimetres). Values only; conventions converted to ours: yaw positive left, PITCH POSITIVE DOWN (theirs positive up), positions in the ego frame (rear axle, ground). hfov = sensor horizontal FOV; lens: pinhole (front, near-rectilinear) or equidistant fisheye.",
+  "front":          {"pos": [1.721,  0.038, 1.302], "yaw":   -0.38, "pitch": -0.01, "hfov": 46.2,  "fisheye": false},
+  "back":           {"pos": [-0.977, 0.052, 0.836], "yaw":  179.24, "pitch": 33.32, "hfov": 180.3, "fisheye": true},
+  "left_pillar":    {"pos": [0.944,  0.697, 1.260], "yaw":   70.32, "pitch":  4.13, "hfov": 83.0,  "fisheye": true},
+  "right_pillar":   {"pos": [0.948, -0.709, 1.263], "yaw":  -68.76, "pitch":  4.40, "hfov": 83.6,  "fisheye": true},
+  "left_repeater":  {"pos": [2.389,  0.911, 0.733], "yaw":  142.84, "pitch":  4.81, "hfov": 83.3,  "fisheye": true},
+  "right_repeater": {"pos": [2.402, -0.898, 0.725], "yaw": -141.83, "pitch":  3.11, "hfov": 83.2,  "fisheye": true}
+}

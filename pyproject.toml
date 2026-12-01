@@ -1,0 +1,16 @@
+[project]
+name = "reality-view"
+version = "0.0.1"
+requires-python = ">=3.11"
+dependencies = ["numpy", "pandas", "pyarrow", "opencv-python", "pyyaml", "scipy", "av2", "torch", "torchvision",
+                "transformers", "lpips", "huggingface_hub", "s5cmd", "diffusers", "peft", "accelerate", "ninja"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.setuptools.packages.find]
+include = ["rv*"]
