@@ -54,7 +54,7 @@ The full diagram, with every step and the file that implements it, is in
 
 | Hardware | Settings | What was verified |
 | --- | --- | --- |
-| NVIDIA GPU | `configs/reality_view_av2.yaml` (full quality) | Full tour renders on a DGX Spark (ARM64, 128 GB unified memory), about 30 minutes per clip. Memory needs on other GPUs have not been measured. |
+| NVIDIA GPU | `configs/reality_view_av2.yaml` (full quality) | Full tour renders on a DGX Spark (ARM64, 128 GB unified memory), 30 to 50 minutes per clip, including one from a fresh clone and a fresh environment. Peak memory was roughly 55 to 60 GB (system and GPU memory are shared on that machine). On a GPU with less memory use the light settings; no other GPU has been tested. |
 | CPU only | `configs/reality_view_av2_light.yaml` | A short run on a 20-core ARM CPU: about 4 seconds per tick, so roughly 20 to 25 minutes per clip at that rate. Full-quality settings are not practical on CPU. |
 | Apple Silicon | `configs/reality_view_av2_light.yaml` | Not tested with the current settings. The project started on a MacBook and the Metal code paths are still in place, but the pipeline has changed a lot since. Reports are welcome. |
 
@@ -185,7 +185,8 @@ docs           ARCHITECTURE.md, DESIGN.md, EXPERIMENTS.md (every experiment and 
 - **LiDAR and boxes.** Depth comes from LiDAR where it has returns, and moving objects come from the dataset's
   3D boxes. Both are stand-ins for a camera-only predictor. The camera-only path on Tesla footage
   ([`docs/tesla.md`](docs/tesla.md)) is clearly rougher.
-- **Horizon.** Beyond about 100 m the road continues as a flat fill up to the sky.
+- **Horizon.** The map reaches 220 m where the LiDAR has returns; beyond that, and where it has none, the road
+  continues as a flat fill up to the sky.
 - **Glass and outlines.** Glass fronts are speckled and car outlines are fuzzy in places.
 - **Flicker.** Thinly observed far surfaces still change from frame to frame.
 - **Pretrained parts.** The repair pass and the depth model are third-party research models

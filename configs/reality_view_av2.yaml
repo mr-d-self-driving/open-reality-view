@@ -114,3 +114,9 @@ object_keep_moving_long_len_m: 7.5
 # r32: glass. A plane is fitted to the wall round every window; pane pixels that lie behind it, have no depth or
 # were called sky are put on that plane (min wall support 0.5)
 glass_planes: 0.5
+
+# r35: the map reaches 220 m; beyond 100 m only LiDAR-measured surfaces are kept (exact and steady), so the end of
+# the street shows real distant cars, trees and buildings instead of a flat fill
+max_range_m: 220.0
+map_range_m: 260.0
+far_ai_drop_m: 100.0

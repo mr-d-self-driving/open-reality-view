@@ -38,8 +38,9 @@ Speed on a DGX Spark at 1440x810: about 0.2 Hz (geometry about 2.9 s per map upd
 1. **Speed.** Two orders of magnitude from real time.
 2. **Stand-ins.** Depth uses LiDAR where it has returns; moving objects use the dataset's 3D boxes. The target is
    camera-only.
-3. **Horizon.** Beyond about 100 m the road is a flat fill up to the sky. Image-based backdrops were tried in four
-   forms and rejected (ghost copies of buildings in dense streets).
+3. **Horizon.** The map now reaches 220 m using LiDAR-measured surfaces only beyond 100 m, which shows real
+   distant cars, trees and buildings at the end of a street. Farther out, and on tall far buildings with few
+   returns, it is still a flat fill or patchy. Image-based backdrops were tried in four forms and rejected.
 4. **Glass.** Windows and glass fronts are still speckled in places (a facade-plane fix removes part of it).
 5. **Car outlines.** Fuzzy in places.
 6. **Flicker.** Far, thinly observed surfaces change from frame to frame, most on the Miami clip.
