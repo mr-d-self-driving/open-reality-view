@@ -152,6 +152,8 @@ def main() -> None:
                                 object_refresh_m=cfg.get("object_refresh_m", 0.0))
     gmap.shadow_free_ground = cfg.get("shadow_free_ground", False)
     gmap.ground_q_floor = float(cfg.get("ground_q_floor_m", 0.0))  # r19
+    if args.save_world or cfg.get("world_archive", False):  # keep what leaves the live window: full map of the drive
+        gmap.enable_archive()
     source.map_ref = gmap  # change detection (W47) compares new observations with the map built so far
     gmap.objects.keep_moving = cfg.get("object_keep_moving_s", 0.0)
     gmap.objects.keep_moving_min_len = float(cfg.get("object_keep_moving_min_len_m", 0.0))  # r24
@@ -1096,6 +1098,14 @@ def main() -> None:
                  hfov_deg=float(cfg.get("hfov_deg", 75.0)), max_radius_px=int(cfg.get("max_radius_px", 5)),
                  fill_holes=int(cfg.get("fill_holes", 2)), near=float(cfg.get("near_m", 2.0)))
         log.info(f"world saved: {len(st_)} static points -> {wd_}")
+        arc_ = gmap.archive_arrays()
+        xyz_f = st_.xyz.cpu().numpy().astype(np.float32)
+        rgb_f = (st_.rgb.clamp(0, 1) * 255).byte().cpu().numpy()
+        rad_f = st_.radius.cpu().numpy().astype(np.float16)
+        if arc_ is not None and len(arc_[0]):
+            xyz_f, rgb_f, rad_f = (np.concatenate([a_, b_]) for a_, b_ in zip(arc_, (xyz_f, rgb_f, rad_f)))
+        np.savez(wd_ / "world_map.npz", xyz=xyz_f, rgb=rgb_f, radius=rad_f)
+        log.info(f"full map of the drive: {len(xyz_f)} points ({0 if arc_ is None else len(arc_[0])} from the archive) -> {wd_ / 'world_map.npz'}")
     cv2.destroyAllWindows()
     h.close()
     lat = prof.summary()

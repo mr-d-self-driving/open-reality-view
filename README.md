@@ -130,7 +130,7 @@ Useful switches:
 | `--tour` | Camera tour: follow from behind, full orbit, then from the front |
 | `--drone` | One slow rising arc around the car |
 | `--azimuth 40`, `--orbit_dps 22` | Fixed orbit angle, or a steady fly-around |
-| `--save_world DIR` | Also save the 3D world for the viewer |
+| `--save_world DIR` | Also save the 3D world for the viewer, and the full map of the drive |
 | `RV_DEPTH_CACHE=DIR` | Cache depth-model outputs on disk; repeat runs of a clip get much faster |
 | `RV_GPU_MEM_FRAC=0.5` | Cap GPU memory use (fraction of the device) |
 | `RV_DEVICE=cpu` | Force a device (`cpu`, `mps`, `cuda`) instead of the automatic choice |
@@ -154,6 +154,31 @@ plays and pauses, left and right step one frame, `r` resets the camera. The view
 repair pass, so it looks rougher than the video. A link can open a given moment and view, for example
 `http://<machine>:8765/?i=200&az=215&h=9&d=20` (frame, orbit angle in degrees, height and distance in metres).
 
+## The full 3D map of a drive
+
+With `--save_world`, everything the car has passed is kept as one map (`world_map.npz` in the world folder), not
+only what is within range of the car. Points that leave the live map are handed to a background thread, so the
+live loop does not slow down.
+
+![Full map of the Miami drive, seen from above](docs/reference/full_map.jpg)
+
+```bash
+# drone fly-through of the saved map: low along the route, then a circle over the whole map
+.venv/bin/python scripts/fly_map.py --world ~/data/worlds/wynwood --out wynwood_map.mp4
+# standard Gaussian-splat .ply for splat viewers and game engines
+.venv/bin/python scripts/export_world.py --world ~/data/worlds/wynwood --out wynwood.ply --voxel 0.05 --recenter
+```
+
+- **In the browser viewer:** the "Full map" button (or `m`) switches between the live map and the full map; the
+  camera can go up to 250 m high and 400 m out.
+- **Parked vehicles** are restored from the per-tick vehicle layer the first time the map is loaded (about a
+  minute, cached as `world_parked.npz`).
+- **Size:** a 16-second drive is 40 to 45 million points; at 5 cm the export is about 15 million Gaussians and 1 GB.
+- **Limits:** the road and what faces it are dense. Surfaces more than about 40 m to the side, roofs and anything
+  the cameras never saw are thin or missing, and there is no repair pass on this view.
+- **Hot or shared machines:** `--frames_dir DIR` makes the fly-through resumable, `RV_PAUSE_ABOVE_C=84` pauses it
+  while the board is hotter than that.
+
 ## Check a result
 
 ```bash
@@ -173,7 +198,7 @@ rv/encoder     depth-model fusion, own geometry nets
 rv/compose     fill, sky, own car, vehicle completion, temporal history
 rv/generator   repair pass wrappers and our own model experiments
 rv/runtime     device selection, profiler, memory guard, video writer
-scripts        run_live.py, run_demo.sh, world_viewer.py, video_check.py, training and diagnostics
+scripts        run_live.py, run_demo.sh, world_viewer.py, fly_map.py, export_world.py, video_check.py, training and diagnostics
 configs        reality_view_av2.yaml (current best), live_hd.yaml (older real-time mode), Tesla camera-only settings
 docs           ARCHITECTURE.md, DESIGN.md, EXPERIMENTS.md (every experiment and its verdict), STATUS.md, setup notes
 ```

@@ -263,6 +263,7 @@ class StreamingGaussianMap:
         # min_neighbors Gaussians: isolated flying pixels at depth edges, wires and tree fringe in the sky
         self.min_nb, self.nb_cell = min_neighbors, neighbor_cell_m
         self.shadow_free_ground = False
+        self.archive = None  # list of archived point chunks when enable_archive() was called
         self.ground_q_floor = 0.0
         self.min_show = min_show  # show a voxel only after this many updates observed it (no one-off streaks)
         self.symmetry = symmetry  # mirror-complete rigid objects (vehicles) for 360-degree shape
@@ -624,7 +625,49 @@ class StreamingGaussianMap:
             keep = torch.zeros_like(keep)
             keep[torch.argsort(rank)[: self.max_static]] = True
         if not bool(keep.all()):
+            if self.archive is not None:
+                # world archive: confirmed points that only leave the live window (too far behind / too old / over the
+                # cap) are kept for the full map of the drive. Copied to host memory by a worker thread, so the live
+                # loop only pays for one index select
+                gone = torch.nonzero(~keep & conf).squeeze(1)
+                if gone.numel():
+                    self._archive_q.put((self.static.xyz[gone], self.static.rgb[gone], self.static.radius[gone]))
             self._take_idx(torch.nonzero(keep).squeeze(1))
+
+    def enable_archive(self) -> None:
+        import queue
+        import threading
+
+        self.archive, self._archive_q = [], queue.Queue()
+
+        def work():
+            while True:
+                item = self._archive_q.get()
+                if item is None:
+                    return
+                x, c, r = item
+                self.archive.append((x.cpu().numpy().astype("float32"), (c.clamp(0, 1) * 255).byte().cpu().numpy(),
+                                     r.cpu().numpy().astype("float16")))
+        self._archive_t = threading.Thread(target=work, daemon=True)
+        self._archive_t.start()
+
+    def archive_arrays(self):
+        """(xyz, rgb uint8, radius) of everything archived so far (blocks until the worker has caught up)."""
+        import numpy as np
+
+        if self.archive is None:
+            return None
+        self._archive_q.put(None)
+        self._archive_t.join()
+        if not self.archive:
+            return np.zeros((0, 3), "float32"), np.zeros((0, 3), "uint8"), np.zeros((0,), "float16")
+        xyz, rgb, rad = (np.concatenate([a[k] for a in self.archive]) for k in range(3))
+        # far points are re-observed and leave the window again every update: keep the newest per map voxel
+        key = np.floor(xyz.astype(np.float64) / self.voxel).astype(np.int64)
+        key = (key[:, 0] << 42) ^ (key[:, 1] << 21) ^ key[:, 2]
+        _, idx = np.unique(key[::-1], return_index=True)
+        idx = len(key) - 1 - idx
+        return xyz[idx], rgb[idx], rad[idx]
 
     def sky_vote(self, views: dict, max_dist: float = 80.0, min_looks: int = 4, frac: float = 0.6) -> int:
         """Remove stored points that the cameras keep seeing SKY through (loose dots round tree crowns, roof lines,

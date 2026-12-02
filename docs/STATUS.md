@@ -18,6 +18,16 @@ bus clip, turn clip) with the camera tour.
 | Own car | Shaded 3D body lit by the real sky |
 | Browser viewer | Orbit, height, distance and time on a saved drive, about 0.8 s per frame |
 
+## Full map of a drive (2 December 2026)
+
+- `--save_world` also writes `world_map.npz`: every confirmed static point of the whole drive. Points that leave
+  the live window go to a worker thread, with no measurable cost to the live loop.
+- The browser viewer has a "Full map" switch, `scripts/fly_map.py` renders a drone fly-through, and
+  `scripts/export_world.py` writes a standard splat `.ply`.
+- Vehicles that stood still are restored from the per-tick vehicle layer.
+- Not good yet: surfaces more than about 40 m to the side are thin, roofs and unseen ground are a flat fill, and
+  this view has no repair pass.
+
 ## Measured
 
 Share of pixels that pop between consecutive frames after motion compensation (`scripts/video_check.py`), far half /

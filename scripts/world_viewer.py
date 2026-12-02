@@ -10,7 +10,8 @@ clean-up and road hole fill of the video pipeline (--raw: the bare point map).
   then open http://<this machine>:8765 in a browser
 
 Mouse: drag = orbit / height, wheel = distance, right-drag (or shift-drag) = move the look-at point.
-Keys: space = play / pause, left / right = step one frame, r = reset the camera.
+Keys: space = play / pause, left / right = step one frame, r = reset the camera, m = full map of the drive
+(everything the car has passed, instead of only what is within range of it; needs world_map.npz in the world).
 """
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ from rv.compose.cleanup import clean_render, ground_offset  # noqa: E402
 from rv.compose.fill import ground_fill  # noqa: E402
 from rv.geometry.camera import intrinsics_from_fov, look_at  # noqa: E402
 from rv.splat.raster_metal import render  # noqa: E402
+from rv.viz.full_map import load_full_map  # noqa: E402
 
 PAGE = r"""<!doctype html><html><head><meta charset="utf-8"><title>Reality View - 3D viewer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -46,18 +48,18 @@ PAGE = r"""<!doctype html><html><head><meta charset="utf-8"><title>Reality View 
 </style></head><body>
 <div id="v"><img id="im" draggable="false"></div>
 <div id="help">drag: orbit / height &nbsp; wheel or pinch: distance &nbsp; right-drag or shift-drag: move look-at point<br>
-space: play / pause &nbsp; arrows: step &nbsp; r: reset camera</div>
+space: play / pause &nbsp; arrows: step &nbsp; r: reset camera &nbsp; m: full map of the drive</div>
 <div id="bar"><button id="pl">Play</button><input id="sl" type="range" min="0" max="__N__" value="0">
-<button id="rs">Reset view</button><span id="info"></span></div>
+<button id="mp" style="display:__MAP__">Full map: off</button><button id="rs">Reset view</button><span id="info"></span></div>
 <script>
-const N=__N__, HZ=__HZ__; let s={i:0,az:0,h:5.5,d:12,sx:0,sy:0}; const def=JSON.stringify(s);
+const N=__N__, HZ=__HZ__; let s={i:0,az:0,h:5.5,d:12,sx:0,sy:0,map:0}; const def=JSON.stringify(s);
 new URLSearchParams(location.search).forEach((v,k)=>{ if(k in s && !isNaN(parseFloat(v))) s[k]=parseFloat(v); });  // e.g. ?i=200&az=40&h=8&d=18 opens that moment and view
 let playing=false, t0=0, i0=0, busy=false, dirty=true, fps=0, last=performance.now();
 const im=document.getElementById('im'), sl=document.getElementById('sl'), info=document.getElementById('info'), pl=document.getElementById('pl');
 function ask(){ if(busy) return; if(playing){ s.i=Math.min(N,Math.round(i0+(performance.now()-t0)/1000*HZ)); if(s.i>=N){playing=false;pl.textContent='Play';} dirty=true; sl.value=s.i; }
   if(!dirty) return; dirty=false; busy=true;
   const w=Math.min(1280,Math.round(window.innerWidth*Math.min(2,window.devicePixelRatio||1)/16)*16);
-  im.src=`/frame?i=${s.i}&az=${s.az.toFixed(2)}&h=${s.h.toFixed(2)}&d=${s.d.toFixed(2)}&sx=${s.sx.toFixed(2)}&sy=${s.sy.toFixed(2)}&w=${w}&_=${Math.random()}`; }
+  im.src=`/frame?i=${s.i}&az=${s.az.toFixed(2)}&h=${s.h.toFixed(2)}&d=${s.d.toFixed(2)}&sx=${s.sx.toFixed(2)}&sy=${s.sy.toFixed(2)}&map=${s.map}&w=${w}&_=${Math.random()}`; }
 im.onload=()=>{busy=false; const n=performance.now(); fps=0.8*fps+0.2*1000/(n-last); last=n;
   info.textContent=`frame ${s.i}/${N}  t=${(s.i/HZ).toFixed(2)} s  ${fps.toFixed(1)} fps`; };
 im.onerror=()=>{busy=false; dirty=true;};
@@ -67,15 +69,17 @@ im.addEventListener('pointerdown',e=>{im.setPointerCapture(e.pointerId); drag={x
 im.addEventListener('pointerup',e=>{drag=null; im.style.cursor='grab';});
 im.addEventListener('pointermove',e=>{ if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
   if(drag.pan){ const a=s.az*Math.PI/180, k=s.d/600; s.sx+=(-dy*Math.cos(a)+dx*Math.sin(a))*k*-1; s.sy+=(-dy*Math.sin(a)-dx*Math.cos(a))*k*-1; }
-  else { s.az-=dx*0.3; s.h=Math.max(0.6,Math.min(60,s.h+dy*0.05)); } dirty=true; });
+  else { s.az-=dx*0.3; s.h=Math.max(0.6,Math.min(250,s.h+dy*0.05*Math.max(1,s.h/12))); } dirty=true; });
 im.addEventListener('contextmenu',e=>e.preventDefault());
-im.addEventListener('wheel',e=>{e.preventDefault(); s.d=Math.max(2.5,Math.min(80,s.d*(e.deltaY>0?1.08:0.925))); dirty=true;},{passive:false});
+im.addEventListener('wheel',e=>{e.preventDefault(); s.d=Math.max(2.5,Math.min(400,s.d*(e.deltaY>0?1.08:0.925))); dirty=true;},{passive:false});
 function toggle(){ playing=!playing; pl.textContent=playing?'Pause':'Play'; if(playing){ if(s.i>=N) s.i=0; t0=performance.now(); i0=s.i; } }
+const mp=document.getElementById('mp'); function setmap(v){ s.map=v?1:0; mp.textContent='Full map: '+(s.map?'on':'off'); dirty=true; }
+mp.onclick=()=>setmap(!s.map); setmap(s.map);
 pl.onclick=toggle; sl.oninput=()=>{s.i=+sl.value; if(playing){t0=performance.now(); i0=s.i;} dirty=true;};
-document.getElementById('rs').onclick=()=>{const i=s.i; s=JSON.parse(def); s.i=i; dirty=true;};
+document.getElementById('rs').onclick=()=>{const i=s.i, m=s.map; s=JSON.parse(def); s.i=i; s.map=m; dirty=true;};
 window.addEventListener('keydown',e=>{ if(e.code=='Space'){e.preventDefault();toggle();}
   if(e.code=='ArrowRight'){s.i=Math.min(N,s.i+1);sl.value=s.i;dirty=true;} if(e.code=='ArrowLeft'){s.i=Math.max(0,s.i-1);sl.value=s.i;dirty=true;}
-  if(e.key=='r'){const i=s.i; s=JSON.parse(def); s.i=i; dirty=true;} });
+  if(e.key=='r'){const i=s.i, m=s.map; s=JSON.parse(def); s.i=i; s.map=m; dirty=true;} if(e.key=='m'&&mp.style.display!='none') setmap(!s.map); });
 window.addEventListener('resize',()=>{dirty=true;});
 </script></body></html>"""
 
@@ -99,6 +103,9 @@ class World:
         self.clean = True
         self.lock = threading.Lock()
         self.tick0 = int(self.ticks[0].stem) if self.ticks else 0
+        self.path = path
+        self.has_map = (path / "world_map.npz").exists()
+        self.full = None  # the full map of the drive, loaded on first use
         print(f"world: {len(self.snaps)} static snapshots, {len(self.ticks)} frames", flush=True)
 
     def static_at(self, i: int):
@@ -115,6 +122,15 @@ class World:
                               torch.from_numpy(z["radius"].astype(np.float32)).to(self.dev))
         return self.scache[k]
 
+    def full_map(self):
+        """The whole drive as one map (everything that left the live window included, parked vehicles added)."""
+        if self.full is None:
+            m = load_full_map(self.path)
+            self.full = (torch.from_numpy(m[0]).to(self.dev), torch.from_numpy(m[1]).to(self.dev).float() / 255,
+                         torch.from_numpy(m[2].astype(np.float32)).to(self.dev))
+            print(f"full map: {len(m[0])} points", flush=True)
+        return self.full
+
     def tick(self, i: int):
         if i not in self.cache:
             z = np.load(self.ticks[i])
@@ -125,7 +141,7 @@ class World:
         return self.cache[i]
 
     @torch.no_grad()
-    def frame(self, i: int, az: float, h: float, d: float, sx: float, sy: float, W: int) -> bytes:
+    def frame(self, i: int, az: float, h: float, d: float, sx: float, sy: float, W: int, full: bool = False) -> bytes:
         W = int(np.clip(W // 16 * 16, 320, 1920))
         H = int(round(W * 9 / 16 / 2) * 2)
         with self.lock:
@@ -136,12 +152,13 @@ class World:
             T_wc = T_we @ look_at(eye, tgt)
             K = torch.tensor(intrinsics_from_fov(W, H, self.hfov), dtype=torch.float32, device=self.dev)
             T_cw = torch.tensor(np.linalg.inv(T_wc), dtype=torch.float32, device=self.dev)
-            sx_, sc_, sr_ = self.static_at(int(np.clip(i, 0, len(self.ticks) - 1)))
+            full = full and self.has_map
+            sx_, sc_, sr_ = self.full_map() if full else self.static_at(int(np.clip(i, 0, len(self.ticks) - 1)))
             mr = max(2, int(round(self.max_px * W / 1440)))
             out = render(torch.cat([sx_, dx]), torch.cat([sc_, dc]), torch.cat([sr_, dr]), K, T_cw, W, H,
                          max_radius_px=mr, fill_holes=self.fill, near=self.near)
             # road height under the car from the map (the ego frame sits ~0.3 m above the road)
-            kf = int(np.clip(i, 0, len(self.ticks) - 1)) // 10
+            kf = (int(np.clip(i, 0, len(self.ticks) - 1)) // 10, full)
             if kf not in self.goff:
                 o_ = ground_offset(sx_, T_we)
                 self.goff[kf] = o_ if o_ is not None else 0.33
@@ -152,7 +169,7 @@ class World:
                 T_wct = torch.tensor(T_wc, dtype=torch.float32, device=self.dev)
                 al, de = clean_render(out.rgb, out.alpha, out.depth, K, T_wct, gz,
                                       protect=torch.isfinite(pm) & (pm <= out.depth + 0.05))
-                img = ground_fill(out.rgb, al, de, K, T_wct, gz, bg, fade_m=130.0)
+                img = ground_fill(out.rgb, al, de, K, T_wct, gz, bg, fade_m=250.0 if full else 130.0)
             else:
                 img = out.rgb * out.alpha[..., None] + bg * (1 - out.alpha[..., None])
             arr = (img.clamp(0, 1) * 255).byte().cpu().numpy()
@@ -170,7 +187,8 @@ def main() -> None:
     a = ap.parse_args()
     world = World(Path(a.world).expanduser(), torch.device("cuda" if torch.cuda.is_available() else "cpu"))
     world.clean = not a.raw
-    page = PAGE.replace("__N__", str(len(world.ticks) - 1)).replace("__HZ__", str(a.hz)).encode()
+    page = (PAGE.replace("__N__", str(len(world.ticks) - 1)).replace("__HZ__", str(a.hz))
+            .replace("__MAP__", "inline-block" if world.has_map else "none").encode())
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):  # quiet
@@ -182,7 +200,7 @@ def main() -> None:
                 if u.path == "/frame":
                     q = {k: float(v[0]) for k, v in parse_qs(u.query).items() if k != "_"}
                     body = world.frame(int(q.get("i", 0)), q.get("az", 0.0), q.get("h", 5.5), q.get("d", 12.0),
-                                       q.get("sx", 0.0), q.get("sy", 0.0), int(q.get("w", 1280)))
+                                       q.get("sx", 0.0), q.get("sy", 0.0), int(q.get("w", 1280)), bool(q.get("map", 0)))
                     ctype = "image/jpeg"
                 elif u.path == "/":
                     body, ctype = page, "text/html; charset=utf-8"
